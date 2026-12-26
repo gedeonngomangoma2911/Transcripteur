@@ -14,32 +14,36 @@ main{max-width:960px;margin:auto;display:grid;gap:28px}
 h1{font-size:clamp(2rem,8vw,3.6rem);line-height:1.05;font-weight:800}
 .marque{font:600 1.8rem Caveat,cursive;color:var(--bleu)}
 .demo,.carte{background:var(--carte);border-radius:6px 28px 6px 6px;padding:20px;box-shadow:6px 6px 0 var(--ligne)}
-/* Visuel : la feuille qui devient texte */
-.demo{position:relative;overflow:hidden;height:190px}
+.demo{position:relative;overflow:hidden;height:240px}
 .demo p{position:absolute;inset:20px;line-height:42px}
 .main{font:600 1.7rem/42px Caveat,cursive;color:var(--bleu);animation:avant 6s infinite}
 .tape{font-size:1.1rem;animation:apres 6s infinite}
 .barre{position:absolute;top:0;bottom:0;width:6px;background:var(--bleu);box-shadow:0 0 30px 12px var(--surligne);animation:balai 6s infinite}
 @keyframes balai{0%,15%{left:-10%}55%,100%{left:110%}}
-@keyframes avant{0%,15%{clip-path:inset(0 0 0 0)}55%,90%{clip-path:inset(0 0 0 100%)}100%{clip-path:inset(0)}}
+@keyframes avant{0%,15%{clip-path:inset(0)}55%,90%{clip-path:inset(0 0 0 100%)}100%{clip-path:inset(0)}}
 @keyframes apres{0%,15%{clip-path:inset(0 100% 0 0)}55%,90%{clip-path:inset(0)}100%{clip-path:inset(0 100% 0 0)}}
-/* Dépôt */
-.depot{display:block;border:3px dashed var(--bleu);border-radius:16px;padding:28px 16px;text-align:center;cursor:pointer;transition:.2s}
-.depot:hover,.depot.survol{background:var(--surligne);transform:rotate(-1deg)}
-.depot b{display:block;font-size:1.3rem}
-input[type=file]{position:absolute;opacity:0;width:1px}
-.depot:focus-within{outline:4px solid var(--surligne)}
+button,.choix{display:block;font:600 1rem 'Bricolage Grotesque',sans-serif;border:2px solid var(--bleu);border-radius:99px;padding:13px 20px;background:var(--carte);color:var(--encre);cursor:pointer;text-align:center;transition:transform .15s}
+button:active,.choix:active{transform:scale(.95)}
+button.fort{background:var(--bleu);color:var(--carte);width:100%}
+button:disabled{opacity:.45;cursor:default}
+.choix{margin-top:12px}
+.choix:focus-within{outline:4px solid var(--surligne)}
+#fichier{position:absolute;opacity:0;width:1px}
 .apercu{position:relative;margin-top:16px;overflow:hidden;border-radius:12px}
 .apercu img{display:block;width:100%;max-height:420px;object-fit:contain}
 .lecture .apercu::after{content:"";position:absolute;left:0;right:0;height:8px;background:var(--bleu);box-shadow:0 0 30px 14px var(--surligne);animation:scan 1.4s ease-in-out infinite alternate}
 @keyframes scan{from{top:0}to{top:calc(100% - 8px)}}
-button{font:600 1rem 'Bricolage Grotesque',sans-serif;border:2px solid var(--bleu);border-radius:99px;padding:13px 20px;background:var(--carte);color:var(--encre);cursor:pointer;transition:transform .15s}
-button:active{transform:scale(.95)}
-button.fort{background:var(--bleu);color:var(--carte);width:100%;margin-top:16px}
-button:disabled{opacity:.45;cursor:default}
-textarea{width:100%;min-height:240px;border:0;resize:vertical;color:var(--encre);font:1.05rem/32px 'Bricolage Grotesque',sans-serif;background:repeating-linear-gradient(transparent 0 31px,var(--ligne) 31px 32px);background-attachment:local}
+#lire{margin-top:16px}
+.appareil{width:100%;border-radius:20px}
+.appareil svg{display:block;width:min(220px,75%);margin:0 auto 8px}
+.depot{display:block;margin-top:12px;border:3px dashed var(--bleu);border-radius:16px;padding:18px;text-align:center;font-weight:600;cursor:pointer}
+.depot.survol{background:var(--surligne)}
+.depot:focus-within{outline:4px solid var(--surligne)}
+textarea{width:100%;min-height:240px;border:0;resize:vertical;background:var(--carte);color:var(--encre);font:1.05rem/1.8 'Bricolage Grotesque',sans-serif}
 .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 #etat{min-height:1.5em;margin-top:10px;font-weight:600}
+#camera{position:fixed;inset:0;z-index:5;background:#000;display:flex;flex-direction:column;gap:12px;padding:16px}
+#video{flex:1;min-height:0;width:100%;object-fit:contain}
 footer{text-align:center;font-size:.9rem}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.barre,.demo .main{display:none}}
@@ -51,24 +55,41 @@ footer{text-align:center;font-size:.9rem}
     <div class="marque">MotàMot</div>
     <h1>Photographiez le manuscrit, relisez le texte.</h1>
   </header>
-
   <div class="demo" aria-label="Animation : une écriture à la main devient un texte saisi">
     <p class="main">Bonjour ! je suis Gedeon Ngoma, j’ai l’honneur de vous présenter mon site Transcripteur manuscrit.</p>
-    <p class="tape">Bonjour ! je suis Gedeon Ngoma, j’ai l’honneur de vous présenter mon site Transcripteur manuscrit</p>
+    <p class="tape">Bonjour ! je suis Gedeon Ngoma, j’ai l’honneur de vous présenter mon site Transcripteur manuscrit.</p>
     <span class="barre"></span>
   </div>
-
   <section class="carte" id="zone">
+    <button id="photo" class="appareil">
+      <svg viewBox="0 0 220 150" aria-hidden="true">
+        <defs>
+          <linearGradient id="corps" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a5270"/><stop offset="1" stop-color="#161b2e"/></linearGradient>
+          <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbfcff"/><stop offset="1" stop-color="#9aa3bd"/></linearGradient>
+          <radialGradient id="verre" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#8fb6ff"/><stop offset=".35" stop-color="#2a3fbf"/><stop offset="1" stop-color="#070a1c"/></radialGradient>
+        </defs>
+        <ellipse cx="110" cy="141" rx="94" ry="7" fill="#000" opacity=".15"/>
+        <rect x="160" y="14" width="30" height="16" rx="5" fill="#ffd84d"/>
+        <path d="M70 30 82 8h50l12 22Z" fill="url(#metal)"/>
+        <rect x="14" y="26" width="192" height="112" rx="18" fill="url(#corps)"/>
+        <path d="M14 44a18 18 0 0 1 18-18h156a18 18 0 0 1 18 18v8H14Z" fill="url(#metal)"/>
+        <rect x="28" y="34" width="34" height="11" rx="3" fill="#161b2e"/>
+        <circle cx="110" cy="85" r="46" fill="url(#metal)"/>
+        <circle cx="110" cy="85" r="39" fill="#11152a"/>
+        <circle cx="110" cy="85" r="28" fill="url(#verre)" stroke="#59617f" stroke-width="3"/>
+        <ellipse cx="99" cy="73" rx="10" ry="6" fill="#fff" opacity=".75" transform="rotate(-35 99 73)"/>
+        <circle cx="183" cy="68" r="5" fill="#ff6b5e"/>
+      </svg>
+      Prendre une photo
+    </button>
     <label class="depot" id="depot">
-      <b>Ajouter la page à saisir</b>
-      Touchez ici pour prendre une photo ou choisir une image
-      <input type="file" id="fichier" accept="image/*">
+      Choisir une image de la galerie
+      <input type="file" id="fichier" accept="image/jpeg,image/png,image/webp">
     </label>
     <div class="apercu" id="apercu" hidden><img id="image" alt="Page à transcrire"></div>
     <button class="fort" id="lire" disabled>Transcrire la page</button>
     <p id="etat" role="status"></p>
   </section>
-
   <section class="carte" id="resultat" hidden>
     <h2>Texte à vérifier</h2>
     <textarea id="texte" aria-label="Texte transcrit"></textarea>
@@ -78,76 +99,114 @@ footer{text-align:center;font-size:.9rem}
       <button id="nouveau">Nouvelle page</button>
     </div>
   </section>
-
   <footer>Conçu par Ir Gédéon Ngoma Adams</footer>
 </main>
+<div id="camera" hidden>
+  <video id="video" autoplay playsinline muted></video>
+  <button class="fort" id="capturer">Capturer la page</button>
+  <button id="fermer">Annuler</button>
+</div>
 <script>
+// COLLEZ ICI L'ADRESSE DE VOTRE FONCTION SUPABASE (entre les guillemets)
+const URL_FONCTION = "https://rpmmftdclvcelmzbkfgz.supabase.co/functions/v1/super-service";
+
 const $ = id => document.getElementById(id);
-let image = null;
+const dire = m => $("etat").textContent = m;
+let image = "", flux = null;
 
-// COLLEZ ICI L'ADRESSE DE VOTRE WORKER (entre les guillemets)
-const URL_WORKER = "https://rpmmftdclvcelmzbkfgz.supabase.co/functions/v1/super-service";
-
-async function lireDocument(fichier) {
-  if (URL_WORKER.includes("VOTRE-WORKER")) throw new Error("Ajoutez l’adresse de votre Worker dans le code.");
-  // Réduit la photo pour un envoi plus rapide
-  const photo = await createImageBitmap(fichier);
-  const k = Math.min(1, 2000 / Math.max(photo.width, photo.height));
+// Sauvegarde sur le téléphone : la page et le texte survivent à un rechargement
+function sauver() {
+  try { localStorage.setItem("motamot", JSON.stringify({image, texte: $("texte").value})); } catch (e) {}
+}
+function montrer() {
+  $("image").src = image;
+  $("apercu").hidden = !image;
+  $("lire").disabled = !image;
+}
+// Réduit puis garde l'image
+function garder(source, largeur, hauteur) {
+  const k = Math.min(1, 2000 / Math.max(largeur, hauteur));
   const toile = document.createElement("canvas");
-  toile.width = Math.round(photo.width * k);
-  toile.height = Math.round(photo.height * k);
-  toile.getContext("2d").drawImage(photo, 0, 0, toile.width, toile.height);
-  const donnees = toile.toDataURL("image/jpeg", 0.85).split(",")[1];
-  const r = await fetch(URL_WORKER, {
-    method: "POST",
-    headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({image: donnees, type: "image/jpeg"})
-  });
-  const d = await r.json().catch(() => ({}));
-  if (!r.ok || !d.texte) throw new Error(d.erreur || "Réponse inattendue du Worker.");
-  return d.texte;
-}
-
-function choisir(f) {
-  if (!f || !f.type.startsWith("image/")) { $("etat").textContent = "Choisissez une image (photo ou scan)."; return; }
-  image = f;
-  URL.revokeObjectURL($("image").src);
-  $("image").src = URL.createObjectURL(f);
-  $("apercu").hidden = false;
+  toile.width = Math.round(largeur * k);
+  toile.height = Math.round(hauteur * k);
+  toile.getContext("2d").drawImage(source, 0, 0, toile.width, toile.height);
+  image = toile.toDataURL("image/jpeg", 0.85);
+  $("texte").value = "";
   $("resultat").hidden = true;
-  $("lire").disabled = false;
-  $("etat").textContent = "Image prête.";
+  montrer();
+  sauver();
+  dire("Image prête.");
 }
-$("fichier").onchange = e => choisir(e.target.files[0]);
+async function choisir(f) {
+  if (!f || $("fichier").disabled) return;
+  try { const p = await createImageBitmap(f); garder(p, p.width, p.height); }
+  catch (err) { dire("Cette image ne peut pas être lue. Choisissez un JPG ou un PNG."); }
+}
+$("fichier").onchange = e => { choisir(e.target.files[0]); e.target.value = ""; };
 ["dragover","dragleave","drop"].forEach(t => $("depot").addEventListener(t, e => {
   e.preventDefault();
   $("depot").classList.toggle("survol", t === "dragover");
   if (t === "drop") choisir(e.dataTransfer.files[0]);
 }));
 
-$("lire").onclick = async () => {
-  $("lire").disabled = true;
-  $("resultat").hidden = true;
-  $("fichier").disabled = true;
-  $("zone").classList.add("lecture");
-  $("etat").textContent = "Lecture en cours…";
+// Caméra interne
+function fermer() {
+  if (flux) flux.getTracks().forEach(t => t.stop());
+  flux = null;
+  $("camera").hidden = true;
+}
+const quitter = () => history.state === "camera" ? history.back() : fermer();
+addEventListener("popstate", fermer);
+$("photo").onclick = async () => {
+  $("photo").disabled = true;
   try {
-    $("texte").value = await lireDocument(image);
-    $("resultat").hidden = false;
-    $("etat").textContent = "Transcription terminée. Relisez le texte.";
-    $("resultat").scrollIntoView({behavior: "smooth"});
+    flux = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: "environment", width: {ideal: 2560}, height: {ideal: 1440}}});
+    $("video").srcObject = flux;
+    $("camera").hidden = false;
+    history.pushState("camera", "");
   } catch (e) {
-    $("etat").textContent = e instanceof TypeError ? "Connexion au Worker impossible. Vérifiez l’adresse et internet." : e.message;
+    dire(e.name === "NotAllowedError" ? "Autorisez la caméra dans les réglages du navigateur." : "Caméra indisponible. Ouvrez le site en https dans Chrome.");
   }
-  $("zone").classList.remove("lecture");
-  $("lire").disabled = false;
-  $("fichier").disabled = false;
+  $("photo").disabled = false;
+};
+$("fermer").onclick = quitter;
+$("capturer").onclick = () => {
+  const v = $("video");
+  if (!v.videoWidth) return;
+  garder(v, v.videoWidth, v.videoHeight);
+  quitter();
 };
 
+$("lire").onclick = async () => {
+  if (URL_FONCTION.includes("VOTRE-PROJET")) return dire("Ajoutez l’adresse de votre fonction dans le code.");
+  const boutons = ["lire", "photo", "fichier", "nouveau"];
+  boutons.forEach(id => $(id).disabled = true);
+  $("zone").classList.add("lecture");
+  dire("Lecture en cours…");
+  try {
+    const r = await fetch(URL_FONCTION, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({image: image.split(",")[1], type: "image/jpeg"})
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.texte) throw new Error(d.erreur || "Réponse inattendue (code " + r.status + ").");
+    $("texte").value = d.texte;
+    $("resultat").hidden = false;
+    sauver();
+    dire("Transcription terminée. Relisez le texte.");
+    $("resultat").scrollIntoView({behavior: "smooth"});
+  } catch (e) {
+    dire(e instanceof TypeError ? "Connexion impossible. Vérifiez internet et l’adresse." : e.message);
+  }
+  $("zone").classList.remove("lecture");
+  boutons.forEach(id => $(id).disabled = false);
+};
+
+$("texte").oninput = sauver;
 $("copier").onclick = async () => {
-  try { await navigator.clipboard.writeText($("texte").value); $("copier").textContent = "Texte copié"; }
-  catch (e) { $("texte").select(); $("copier").textContent = "Texte sélectionné, copiez-le"; }
-  setTimeout(() => $("copier").textContent = "Copier le texte", 2000);
+  try { await navigator.clipboard.writeText($("texte").value); dire("Texte copié."); }
+  catch (e) { $("texte").select(); dire("Texte sélectionné, copiez-le."); }
 };
 $("word").onclick = () => {
   const t = $("texte").value.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/\n/g,"<br>");
@@ -157,13 +216,26 @@ $("word").onclick = () => {
   a.click();
 };
 $("nouveau").onclick = () => {
-  image = null;
-  $("fichier").value = "";
-  $("apercu").hidden = $("resultat").hidden = true;
-  $("lire").disabled = true;
-  $("etat").textContent = "";
+  if (!confirm("Effacer cette page et son texte ?")) return;
+  image = "";
+  $("texte").value = "";
+  $("resultat").hidden = true;
+  montrer();
+  dire("");
+  try { localStorage.removeItem("motamot"); } catch (e) {}
   scrollTo({top: 0, behavior: "smooth"});
 };
+
+// Restaure le travail en cours
+try {
+  const s = JSON.parse(localStorage.getItem("motamot"));
+  if (s && s.image) {
+    image = s.image;
+    montrer();
+    if (s.texte) { $("texte").value = s.texte; $("resultat").hidden = false; }
+    dire("Votre travail précédent a été restauré.");
+  }
+} catch (e) {}
 </script>
 </body>
 </html>
