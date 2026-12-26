@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MotàMot, du manuscrit au texte saisi</title>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
 :root{--fond:#e9eefc;--carte:#fff;--encre:#141a33;--bleu:#2a3fbf;--surligne:#ffd84d;--ligne:#c9d3f5;color-scheme:light}
 @media(prefers-color-scheme:dark){:root{--fond:#10152b;--carte:#1a2140;--encre:#eef1ff;--bleu:#8fa0ff;--surligne:#7a6410;--ligne:#333d6b;color-scheme:dark}}
@@ -47,6 +49,17 @@ textarea{width:100%;min-height:240px;border:0;resize:vertical;background:var(--c
 footer{text-align:center;font-size:.9rem}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.barre,.demo .main{display:none}}
+select{width:100%;margin-top:16px;padding:12px;border-radius:12px;border:2px solid var(--bleu);background:var(--carte);color:var(--encre);font:inherit}
+h2{margin:8px 0}
+.compare{display:grid;gap:12px}
+.vue{height:40vh;overflow:auto;position:sticky;top:0;z-index:1;background:var(--fond);border-radius:12px}
+.vue img{display:block;width:100%}
+.vue img.zoom{width:250%}
+.compare textarea{min-height:45vh;border:2px solid var(--ligne);border-radius:12px;padding:12px}
+@media(min-width:760px){.compare{grid-template-columns:1fr 1fr}.vue{height:70vh;position:static}}
+main:has(#resultat:not([hidden])) #apercu{display:none}
+#impression{display:none}
+@media print{main,#camera{display:none!important}body{background:#fff;color:#000}#impression{display:block}#impression p{white-space:pre-wrap}#impression table{border-collapse:collapse;width:100%}#impression td{border:1px solid #000;padding:4px}}
 </style>
 </head>
 <body>
@@ -87,20 +100,35 @@ footer{text-align:center;font-size:.9rem}
       <input type="file" id="fichier" accept="image/jpeg,image/png,image/webp">
     </label>
     <div class="apercu" id="apercu" hidden><img id="image" alt="Page à transcrire"></div>
+    <select id="mode" aria-label="Mode de transcription">
+      <option value="fidele">Transcription fidèle</option>
+      <option value="corrigee">Transcription corrigée</option>
+    </select>
     <button class="fort" id="lire" disabled>Transcrire la page</button>
     <p id="etat" role="status"></p>
   </section>
   <section class="carte" id="resultat" hidden>
-    <h2>Texte à vérifier</h2>
-    <textarea id="texte" aria-label="Texte transcrit"></textarea>
+    <h2>Comparer et corriger</h2>
+    <p>Touchez l’image pour agrandir.</p>
+    <div class="compare">
+      <div class="vue"><img id="original" alt="Page originale"></div>
+      <textarea id="texte" aria-label="Texte transcrit"></textarea>
+    </div>
+    <div class="actions"><button id="doute">Passage incertain suivant</button></div>
+    <h2>Exporter</h2>
     <div class="actions">
-      <button id="copier">Copier le texte</button>
-      <button id="word">Télécharger pour Word</button>
+      <button id="word">Word</button>
+      <button id="pdf">PDF</button>
+      <button id="txt">Texte brut</button>
+      <button id="excel">Tableaux vers Excel</button>
+      <button id="copier">Copier</button>
+      <button id="partager">Partager</button>
       <button id="nouveau">Nouvelle page</button>
     </div>
   </section>
   <footer>Conçu par Ir Gédéon Ngoma Adams</footer>
 </main>
+<div id="impression"></div>
 <div id="camera" hidden>
   <video id="video" autoplay playsinline muted></video>
   <button class="fort" id="capturer">Capturer la page</button>
@@ -120,11 +148,32 @@ function sauver() {
 }
 function montrer() {
   $("image").src = image;
+  $("original").src = image;
   $("apercu").hidden = !image;
   $("lire").disabled = !image;
 }
 // Réduit puis garde l'image
+function qualite(source, largeur, hauteur) {
+  const t = document.createElement("canvas");
+  t.width = 400; t.height = Math.max(3, Math.round(400 * hauteur / largeur));
+  const c = t.getContext("2d");
+  c.drawImage(source, 0, 0, t.width, t.height);
+  const d = c.getImageData(0, 0, t.width, t.height).data, g = [];
+  for (let i = 0; i < d.length; i += 4) g.push(.3 * d[i] + .59 * d[i + 1] + .11 * d[i + 2]);
+  let somme = 0, carres = 0, n = 0;
+  for (let y = 1; y < t.height - 1; y++) for (let x = 1; x < 399; x++) {
+    const i = y * 400 + x, v = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - 400] - g[i + 400];
+    somme += v; carres += v * v; n++;
+  }
+  const soucis = [];
+  if (Math.max(largeur, hauteur) < 1000) soucis.push("résolution faible");
+  if (g.reduce((a, b) => a + b, 0) / g.length < 80) soucis.push("image sombre");
+  if (carres / n - (somme / n) ** 2 < 60) soucis.push("image peut-être floue");
+  return soucis.join(", ");
+}
 function garder(source, largeur, hauteur) {
+  if ($("texte").value && !confirm("Remplacer la page et son texte actuels ?")) return;
+  const alerte = qualite(source, largeur, hauteur);
   const k = Math.min(1, 2000 / Math.max(largeur, hauteur));
   const toile = document.createElement("canvas");
   toile.width = Math.round(largeur * k);
@@ -135,10 +184,11 @@ function garder(source, largeur, hauteur) {
   $("resultat").hidden = true;
   montrer();
   sauver();
-  dire("Image prête.");
+  dire(alerte ? "Attention : " + alerte + ". La lecture risque d’être moins bonne." : "Image prête.");
 }
 async function choisir(f) {
   if (!f || $("fichier").disabled) return;
+  if (f.size > 20e6) return dire("Image trop volumineuse (20 Mo maximum).");
   try { const p = await createImageBitmap(f); garder(p, p.width, p.height); }
   catch (err) { dire("Cette image ne peut pas être lue. Choisissez un JPG ou un PNG."); }
 }
@@ -179,15 +229,17 @@ $("capturer").onclick = () => {
 
 $("lire").onclick = async () => {
   if (URL_FONCTION.includes("VOTRE-PROJET")) return dire("Ajoutez l’adresse de votre fonction dans le code.");
-  const boutons = ["lire", "photo", "fichier", "nouveau"];
+  if ($("texte").value && !confirm("Remplacer le texte actuel ?")) return;
+  const boutons = ["lire", "photo", "fichier", "nouveau", "mode"];
   boutons.forEach(id => $(id).disabled = true);
   $("zone").classList.add("lecture");
   dire("Lecture en cours…");
   try {
     const r = await fetch(URL_FONCTION, {
       method: "POST",
+      signal: AbortSignal.timeout(90000),
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({image: image.split(",")[1], type: "image/jpeg"})
+      body: JSON.stringify({image: image.split(",")[1], type: "image/jpeg", mode: $("mode").value})
     });
     const d = await r.json().catch(() => ({}));
     if (!r.ok || !d.texte) throw new Error(d.erreur || "Réponse inattendue (code " + r.status + ").");
@@ -197,23 +249,83 @@ $("lire").onclick = async () => {
     dire("Transcription terminée. Relisez le texte.");
     $("resultat").scrollIntoView({behavior: "smooth"});
   } catch (e) {
-    dire(e instanceof TypeError ? "Connexion impossible. Vérifiez internet et l’adresse." : e.message);
+    dire(e.name === "TimeoutError" ? "Délai dépassé. Réessayez." : e instanceof TypeError ? "Connexion impossible. Vérifiez internet et l’adresse." : e.message);
   }
   $("zone").classList.remove("lecture");
   boutons.forEach(id => $(id).disabled = false);
 };
 
 $("texte").oninput = sauver;
-$("copier").onclick = async () => {
+// Sépare les lignes de texte et les tableaux
+function blocs() {
+  const sortie = [];
+  for (const l of $("texte").value.split("\n")) {
+    if (!/^\s*\|.*\|\s*$/.test(l)) { sortie.push({ligne: l}); continue; }
+    if (/^[\s|:-]*-[\s|:-]*$/.test(l)) continue;
+    const cases = l.trim().slice(1, -1).split("|").map(c => c.trim()), dernier = sortie[sortie.length - 1];
+    if (dernier && dernier.table) dernier.table.push(cases); else sortie.push({table: [cases]});
+  }
+  return sortie;
+}
+function enregistrer(blob, nom) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = nom;
+  a.click();
+}
+$("word").onclick = async () => {
+  if (!window.JSZip) return dire("Module Word non chargé. Vérifiez internet et rechargez.");
+  const x = t => t.replace(/[\x00-\x08\x0B-\x1F]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const para = t => `<w:p><w:r><w:t xml:space="preserve">${x(t)}</w:t></w:r></w:p>`;
+  const bords = ["top", "left", "bottom", "right", "insideH", "insideV"].map(c => `<w:${c} w:val="single" w:sz="4"/>`).join("");
+  const corps = blocs().map(b => {
+    if (!b.table) return para(b.ligne);
+    const n = Math.max(...b.table.map(l => l.length));
+    return `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>${bords}</w:tblBorders></w:tblPr><w:tblGrid>${'<w:gridCol/>'.repeat(n)}</w:tblGrid>` +
+      b.table.map(l => "<w:tr>" + Array.from({length: n}, (_, i) => `<w:tc>${para(l[i] || "")}</w:tc>`).join("") + "</w:tr>").join("") + "</w:tbl><w:p/>";
+  }).join("");
+  const z = new JSZip(), ns = "http://schemas.openxmlformats.org";
+  z.file("[Content_Types].xml", `<Types xmlns="${ns}/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`);
+  z.file("_rels/.rels", `<Relationships xmlns="${ns}/package/2006/relationships"><Relationship Id="rId1" Type="${ns}/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`);
+  z.file("word/document.xml", `<w:document xmlns:w="${ns}/wordprocessingml/2006/main"><w:body>${corps}</w:body></w:document>`);
+  enregistrer(await z.generateAsync({type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}), "transcription.docx");
+};
+$("pdf").onclick = () => {
+  $("impression").replaceChildren(...blocs().map(b => {
+    if (!b.table) { const p = document.createElement("p"); p.textContent = b.ligne || "\u00a0"; return p; }
+    const t = document.createElement("table");
+    b.table.forEach(l => { const tr = t.insertRow(); l.forEach(c => tr.insertCell().textContent = c); });
+    return t;
+  }));
+  print();
+};
+$("txt").onclick = () => enregistrer(new Blob([$("texte").value], {type: "text/plain;charset=utf-8"}), "transcription.txt");
+$("excel").onclick = () => {
+  const tables = blocs().filter(b => b.table);
+  if (!tables.length) return dire("Aucun tableau dans ce texte.");
+  if (!window.XLSX) return dire("Module Excel non chargé. Vérifiez internet et rechargez.");
+  const classeur = XLSX.utils.book_new();
+  tables.forEach((b, i) => XLSX.utils.book_append_sheet(classeur, XLSX.utils.aoa_to_sheet(b.table), "Tableau " + (i + 1)));
+  XLSX.writeFile(classeur, "tableaux.xlsx");
+};
+async function copier() {
   try { await navigator.clipboard.writeText($("texte").value); dire("Texte copié."); }
   catch (e) { $("texte").select(); dire("Texte sélectionné, copiez-le."); }
+}
+$("copier").onclick = copier;
+$("partager").onclick = async () => {
+  if (!navigator.share) return copier();
+  try { await navigator.share({text: $("texte").value}); } catch (e) {}
 };
-$("word").onclick = () => {
-  const t = $("texte").value.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/\n/g,"<br>");
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob(["\ufeff<html><meta charset='utf-8'><body>" + t + "</body></html>"], {type: "application/msword"}));
-  a.download = "transcription.doc";
-  a.click();
+$("original").onclick = () => $("original").classList.toggle("zoom");
+$("doute").onclick = () => {
+  const zone = $("texte"), motif = /\S*\s?\[\?\]|\[illisible\]/g;
+  motif.lastIndex = zone.selectionEnd;
+  let m = motif.exec(zone.value);
+  if (!m) { motif.lastIndex = 0; m = motif.exec(zone.value); }
+  if (!m) return dire("Aucun passage signalé. Relisez quand même les noms et les chiffres.");
+  zone.focus();
+  zone.setSelectionRange(m.index, motif.lastIndex);
 };
 $("nouveau").onclick = () => {
   if (!confirm("Effacer cette page et son texte ?")) return;
