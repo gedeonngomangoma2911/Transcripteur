@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MotàMot, du manuscrit au texte saisi</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{--fond:#e9eefc;--carte:#fff;--encre:#141a33;--bleu:#2a3fbf;--surligne:#ffd84d;--ligne:#c9d3f5;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--fond:#10152b;--carte:#1a2140;--encre:#eef1ff;--bleu:#8fa0ff;--surligne:#7a6410;--ligne:#333d6b;color-scheme:dark}}
+*{box-sizing:border-box;margin:0}
+body{background:var(--fond);color:var(--encre);font:16px/1.5 'Bricolage Grotesque',sans-serif;padding:20px}
+main{max-width:960px;margin:auto;display:grid;gap:28px}
+h1{font-size:clamp(2rem,8vw,3.6rem);line-height:1.05;font-weight:800}
+.marque{font:600 1.8rem Caveat,cursive;color:var(--bleu)}
+.demo,.carte{background:var(--carte);border-radius:6px 28px 6px 6px;padding:20px;box-shadow:6px 6px 0 var(--ligne)}
+/* Visuel : la feuille qui devient texte */
+.demo{position:relative;overflow:hidden;height:190px}
+.demo p{position:absolute;inset:20px;line-height:42px}
+.main{font:600 1.7rem/42px Caveat,cursive;color:var(--bleu);animation:avant 6s infinite}
+.tape{font-size:1.1rem;animation:apres 6s infinite}
+.barre{position:absolute;top:0;bottom:0;width:6px;background:var(--bleu);box-shadow:0 0 30px 12px var(--surligne);animation:balai 6s infinite}
+@keyframes balai{0%,15%{left:-10%}55%,100%{left:110%}}
+@keyframes avant{0%,15%{clip-path:inset(0 0 0 0)}55%,90%{clip-path:inset(0 0 0 100%)}100%{clip-path:inset(0)}}
+@keyframes apres{0%,15%{clip-path:inset(0 100% 0 0)}55%,90%{clip-path:inset(0)}100%{clip-path:inset(0 100% 0 0)}}
+/* Dépôt */
+.depot{display:block;border:3px dashed var(--bleu);border-radius:16px;padding:28px 16px;text-align:center;cursor:pointer;transition:.2s}
+.depot:hover,.depot.survol{background:var(--surligne);transform:rotate(-1deg)}
+.depot b{display:block;font-size:1.3rem}
+input[type=file]{position:absolute;opacity:0;width:1px}
+.depot:focus-within{outline:4px solid var(--surligne)}
+.apercu{position:relative;margin-top:16px;overflow:hidden;border-radius:12px}
+.apercu img{display:block;width:100%;max-height:420px;object-fit:contain}
+.lecture .apercu::after{content:"";position:absolute;left:0;right:0;height:8px;background:var(--bleu);box-shadow:0 0 30px 14px var(--surligne);animation:scan 1.4s ease-in-out infinite alternate}
+@keyframes scan{from{top:0}to{top:calc(100% - 8px)}}
+button{font:600 1rem 'Bricolage Grotesque',sans-serif;border:2px solid var(--bleu);border-radius:99px;padding:13px 20px;background:var(--carte);color:var(--encre);cursor:pointer;transition:transform .15s}
+button:active{transform:scale(.95)}
+button.fort{background:var(--bleu);color:var(--carte);width:100%;margin-top:16px}
+button:disabled{opacity:.45;cursor:default}
+textarea{width:100%;min-height:240px;border:0;resize:vertical;color:var(--encre);font:1.05rem/32px 'Bricolage Grotesque',sans-serif;background:repeating-linear-gradient(transparent 0 31px,var(--ligne) 31px 32px);background-attachment:local}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+#etat{min-height:1.5em;margin-top:10px;font-weight:600}
+footer{text-align:center;font-size:.9rem}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.barre,.demo .main{display:none}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="marque">MotàMot</div>
+    <h1>Photographiez le manuscrit, relisez le texte.</h1>
+  </header>
+
+  <div class="demo" aria-label="Animation : une écriture à la main devient un texte saisi">
+    <p class="main">Bonjour ! je suis Gedeon Ngoma, j’ai l’honneur de vous présenter mon site Transcripteur manuscrit.</p>
+    <p class="tape">Bonjour ! je suis Gedeon Ngoma, j’ai l’honneur de vous présenter mon site Transcripteur manuscrit</p>
+    <span class="barre"></span>
+  </div>
+
+  <section class="carte" id="zone">
+    <label class="depot" id="depot">
+      <b>Ajouter la page à saisir</b>
+      Touchez ici pour prendre une photo ou choisir une image
+      <input type="file" id="fichier" accept="image/*">
+    </label>
+    <div class="apercu" id="apercu" hidden><img id="image" alt="Page à transcrire"></div>
+    <button class="fort" id="lire" disabled>Transcrire la page</button>
+    <p id="etat" role="status"></p>
+  </section>
+
+  <section class="carte" id="resultat" hidden>
+    <h2>Texte à vérifier</h2>
+    <textarea id="texte" aria-label="Texte transcrit"></textarea>
+    <div class="actions">
+      <button id="copier">Copier le texte</button>
+      <button id="word">Télécharger pour Word</button>
+      <button id="nouveau">Nouvelle page</button>
+    </div>
+  </section>
+
+  <footer>Conçu par Ir Gédéon Ngoma Adams</footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let image = null;
+
+// COLLEZ ICI L'ADRESSE DE VOTRE WORKER (entre les guillemets)
+const URL_WORKER = "https://rpmmftdclvcelmzbkfgz.supabase.co/functions/v1/super-service";
+
+async function lireDocument(fichier) {
+  if (URL_WORKER.includes("VOTRE-WORKER")) throw new Error("Ajoutez l’adresse de votre Worker dans le code.");
+  // Réduit la photo pour un envoi plus rapide
+  const photo = await createImageBitmap(fichier);
+  const k = Math.min(1, 2000 / Math.max(photo.width, photo.height));
+  const toile = document.createElement("canvas");
+  toile.width = Math.round(photo.width * k);
+  toile.height = Math.round(photo.height * k);
+  toile.getContext("2d").drawImage(photo, 0, 0, toile.width, toile.height);
+  const donnees = toile.toDataURL("image/jpeg", 0.85).split(",")[1];
+  const r = await fetch(URL_WORKER, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({image: donnees, type: "image/jpeg"})
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || !d.texte) throw new Error(d.erreur || "Réponse inattendue du Worker.");
+  return d.texte;
+}
+
+function choisir(f) {
+  if (!f || !f.type.startsWith("image/")) { $("etat").textContent = "Choisissez une image (photo ou scan)."; return; }
+  image = f;
+  URL.revokeObjectURL($("image").src);
+  $("image").src = URL.createObjectURL(f);
+  $("apercu").hidden = false;
+  $("resultat").hidden = true;
+  $("lire").disabled = false;
+  $("etat").textContent = "Image prête.";
+}
+$("fichier").onchange = e => choisir(e.target.files[0]);
+["dragover","dragleave","drop"].forEach(t => $("depot").addEventListener(t, e => {
+  e.preventDefault();
+  $("depot").classList.toggle("survol", t === "dragover");
+  if (t === "drop") choisir(e.dataTransfer.files[0]);
+}));
+
+$("lire").onclick = async () => {
+  $("lire").disabled = true;
+  $("resultat").hidden = true;
+  $("fichier").disabled = true;
+  $("zone").classList.add("lecture");
+  $("etat").textContent = "Lecture en cours…";
+  try {
+    $("texte").value = await lireDocument(image);
+    $("resultat").hidden = false;
+    $("etat").textContent = "Transcription terminée. Relisez le texte.";
+    $("resultat").scrollIntoView({behavior: "smooth"});
+  } catch (e) {
+    $("etat").textContent = e instanceof TypeError ? "Connexion au Worker impossible. Vérifiez l’adresse et internet." : e.message;
+  }
+  $("zone").classList.remove("lecture");
+  $("lire").disabled = false;
+  $("fichier").disabled = false;
+};
+
+$("copier").onclick = async () => {
+  try { await navigator.clipboard.writeText($("texte").value); $("copier").textContent = "Texte copié"; }
+  catch (e) { $("texte").select(); $("copier").textContent = "Texte sélectionné, copiez-le"; }
+  setTimeout(() => $("copier").textContent = "Copier le texte", 2000);
+};
+$("word").onclick = () => {
+  const t = $("texte").value.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/\n/g,"<br>");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\ufeff<html><meta charset='utf-8'><body>" + t + "</body></html>"], {type: "application/msword"}));
+  a.download = "transcription.doc";
+  a.click();
+};
+$("nouveau").onclick = () => {
+  image = null;
+  $("fichier").value = "";
+  $("apercu").hidden = $("resultat").hidden = true;
+  $("lire").disabled = true;
+  $("etat").textContent = "";
+  scrollTo({top: 0, behavior: "smooth"});
+};
+</script>
+</body>
+</html>
